@@ -28,7 +28,7 @@ Na GridLayout v activity_main.xml se odkazujeme pomocí jeho id - calendar_layou
 ```
 val calendarLayout = findViewById<GridLayout>(R.id.calendar_layout)
 ```
-Jednotlivá políčka vykreslíme přímo v MainActivity.kt v metodě onCreate. Pomocí metody for očíslujeme jednotlivá políčka, pro které stanovíme přesné rozměry a červenou barvu pozadí.
+Jednotlivá políčka vykreslíme přímo v MainActivity.kt v metodě onCreate. Stanovíme pevné rozměry každého políčka a na pozadí dáme červenou barvu.
 ```
 for (day in 1..24) {
       val dayView = FrameLayout(this).apply {
@@ -40,7 +40,7 @@ for (day in 1..24) {
                 }
             }
 ```
-Takto vypadá políčko ve stavu, kdy je otevřené a čokoláda je snězená. Ve výchozím stavu (tedy když je zavřené) musí navíc obsahovat text, který se mění podle toho, o které políčko se jedná. Čísla jsou vygenerována pomocí smyčky `for` (v kódu výše), která rovnou definuje proměnnou `day`.
+Když je políčko zavřené, musí obsahovat text (číslo políčka), který se mění podle toho, o které políčko se jedná. Čísla jsou vygenerována pomocí smyčky `for` (v kódu výše), která rovnou definuje proměnnou `day`.
 ```
 val dayTextView = TextView(this).apply {
              text = day.toString()
@@ -53,11 +53,11 @@ val dayTextView = TextView(this).apply {
              )
          }
 ```
-Posledním možným vzhledem políčka je mezistav, který může nastat, když uživatel otevře políčko, ale nesní čokoládu. Políčko připravíme následovně.
+Otevřené políčko musí být schopné nejen zobrazit obrázek čokolády, ale také ho schovat v případě, že je čokoláda snědena. Políčko připravíme tak, aby nám umožňovalo vykreslit oba stavy.
 ```
 val chocolateImageView = ImageView(this).apply {
-           setImageDrawable(null) // Prázdné, pokud není otevřeno
-                visibility = View.GONE // Skryté čokoláda
+                setImageDrawable(null)
+                visibility = View.GONE
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
@@ -90,31 +90,49 @@ Vzhled Toastu si customizujeme vytvořením .xml souboru v `app/res/layout`. Pro
 ```
 ## Logika aplikace
 Nyní můžeme vydefinovat logiku pro kliknutí na políčka, zobrazení Snackbaru a Toastu a ukládání dat do SharedPreferences.
-Vytvořime si proměnou
+
+### Vzhled políček
+Inicializujeme SharedPreferences, které budeme moci upravovat.
+```
+sharedPreferences = getSharedPreferences("AdventCalendarPrefs", Context.MODE_PRIVATE)
+val editor = sharedPreferences.edit()
+```
+Ze SharedPreferences načteme stav jednotlivých dnů. V případě, že klíč není nalezen, stav je nastaven na "closed".
 ```
 val state = sharedPreferences.getString("day_$day", "closed")
-            when (state) {
-                "open" -> {
-                    chocolateImageView.setImageResource(R.drawable.ic_chocolate)
-                    chocolateImageView.visibility = View.VISIBLE
-                    dayTextView.text = "" // Číslo zmizí
-                }
-                "eaten" -> {
-                    chocolateImageView.setImageDrawable(null)
-                    chocolateImageView.visibility = View.GONE
-                    dayTextView.text = "" // Prázdné políčko
-                }
-            }
 ```
-
-Určíme co se bude dít po kliknutí na políčko.
-`dayView.setOnClickListener {`
-
-
-
+Pokud je načtený stav políčka "open", víme, že políčko je otevřené a čokoláda nebyla snědena - do `chocolateImageView` tedy vložíme ikonu čokolády, kterou zviditelníme. Text v `dayTextView` nastavíme na prázdný řetězec.
+```
+when (state) {
+             "open" -> {
+             chocolateImageView.setImageResource(R.drawable.ic_chocolate)
+             chocolateImageView.visibility = View.VISIBLE
+             dayTextView.text = ""
+             }
+```
+Stav "eaten" znamená, že políčko bylo otevřeno a čokoláda byla snědena. Nevložíme tak nic ani do `chocolateImageView` ani do `dayTextView`.
+```
+"eaten" -> {
+          chocolateImageView.setImageDrawable(null)
+          chocolateImageView.visibility = View.GONE
+          dayTextView.text = ""
+          }
+```
+`addView` je prvek `calendarLayout` a zároveň slouží jako kontejner pro `chocolateImageView` a `dayTextView`. Zaneseme tuto hierarchii do kódu.
+```
+            dayView.addView(chocolateImageView)
+            dayView.addView(dayTextView)
+            calendarLayout.addView(dayView)
+```
+### Po kliknutí
+Určíme co se bude dít po kliknutí na políčko. To opět závisí na stavu políčka uloženého v SharedPreferences.
+```
+`dayView.setOnClickListener {
                 val currentState = sharedPreferences.getString("day_$day","closed")
-
-                when (currentState) {
+```
+Pokud je políčko zavřené, umožníme uživateli na něj kliknout. Tím se zobrazí Snackbar s akcí "Sníst", která zobrazí náš Custom Toast.
+```
+               when (currentState) {
                     "closed" -> {
                         Snackbar.make(calendarLayout, "Bereš do ruky čokoládu z $day. dne.", Snackbar.LENGTH_INDEFINITE)
                             .setAction("Sníst!") {
@@ -123,38 +141,42 @@ Určíme co se bude dít po kliknutí na políčko.
                                     view = layoutInflater.inflate(R.layout.toast_custom, null)
                                     show()
                                 }
-                                editor.putString("day_$day", "eaten").apply()
-                                chocolateImageView.setImageDrawable(null)
-                                chocolateImageView.visibility = View.GONE
-                                dayTextView.text = "" // Prázdné políčko po snědení
-                            }.show()
-
-                        editor.putString("day_$day", "open").apply()
-                        dayTextView.text = "" // Číslo zmizí po otevření
-                        chocolateImageView.setImageResource(R.drawable.ic_chocolate)
-                        chocolateImageView.visibility = View.VISIBLE
-                    }
-                    "open" -> {
-                        Snackbar.make(calendarLayout, "Bereš do ruky čokoládu z $day. dne.", Snackbar.LENGTH_INDEFINITE)
-                            .setAction("Sníst!") {
-                                Toast(this@MainActivity).apply {
-                                    duration = Toast.LENGTH_SHORT
-                                    view = layoutInflater.inflate(R.layout.toast_custom, null)
-                                    show()
-                                }
-                                editor.putString("day_$day", "eaten").apply()
-                                chocolateImageView.setImageDrawable(null)
-                                chocolateImageView.visibility = View.GONE
-                                dayTextView.text = "" // Prázdné políčko po snědení
-                            }.show()
-                    }
-                }
-            }
-
-            dayView.addView(chocolateImageView) // Přidání čokolády
-            dayView.addView(dayTextView)       // Přidání čísla dne
-            calendarLayout.addView(dayView)    // Přidání políčka do GridLayout
-        }
-    }
+```
+Nyní je čokoláda snědená a tuto změnu stavu je potřeba uložit do SharedPreferences.
+```
+editor.putString("day_$day", "eaten").apply()
+```
+Jak má vypadat políčko ve stavu "eaten" již víme.
+```                             
+chocolateImageView.setImageDrawable(null)
+chocolateImageView.visibility = View.GONE
+dayTextView.text = ""
+}.show()
+```
+V případě, že uživatel akcí na Snackbaru nezobrazí Toast, je sice políčko otevřené, ale čokoláda zůstavá nesnědena. Uložíme tento stav do SharedPreferences a vykreslíme daný vzhled políčka.
+```
+editor.putString("day_$day", "open").apply()
+dayTextView.text = ""
+chocolateImageView.setImageResource(R.drawable.ic_chocolate)
+chocolateImageView.visibility = View.VISIBLE
 }
+```
+Ošetříme ještě situaci, kdy se uživatel chce později vrátit k políčku, které otevřel, ale nesnědl z něho čokoládu. Dodatečné snědení čokolády mu umožníme stejným způsobem jako v předchozím kódu.
+```
+"open" -> {
+                Snackbar.make(calendarLayout, "Bereš do ruky čokoládu z $day. dne.", Snackbar.LENGTH_INDEFINITE)
+                     .setAction("Sníst!") {
+                         Toast(this@MainActivity).apply {
+                            duration = Toast.LENGTH_SHORT
+                            view = layoutInflater.inflate(R.layout.toast_custom, null)
+                            show()
+                       }
+                 editor.putString("day_$day", "eaten").apply()
+                 chocolateImageView.setImageDrawable(null)
+                 chocolateImageView.visibility = View.GONE
+                 dayTextView.text = ""
+               }.show()
+            }
+         }
+      }
 ```
