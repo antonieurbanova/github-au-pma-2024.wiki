@@ -38,9 +38,9 @@ V Androidu existuje několik možností ukládání dat, které lze využít v z
 ## Room Database
 * moderní knihovna z Jetpacku
 * usnadňuje práci s DB (vhodné pro strukturovaná data)
-> podporuje objektově-relační mapování (ORM) - převod dat mezi relační databází a objekty v Room (Entity)
-> u velmi velkých databází omezený výkon (kvůli ORM overhead) - pak je lepší optimalizovat dotazy pomocí čistého SQL
-> vytváří abstraktní vrstvu nad SQLite - využívá anotace pro definování tabulek a dotazů a automatickému generování kódu
+* podporuje objektově-relační mapování (ORM) - převod dat mezi relační databází a objekty v Room (Entity)
+* u velmi velkých databází omezený výkon (kvůli ORM overhead) - pak je lepší optimalizovat dotazy pomocí čistého SQL
+* vytváří abstraktní vrstvu nad SQLite - využívá anotace pro definování tabulek a dotazů a automatickému generování kódu
 * data uložena v interním úložišti - vhodné pro citlivá data, ke kterým by ostatní aplikace něměly mít přístup
 
 ## Content Providers
